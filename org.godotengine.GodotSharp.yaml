@@ -1,15 +1,15 @@
 app-id: org.godotengine.GodotSharp
 runtime: org.freedesktop.Sdk
-runtime-version: "23.08"
+runtime-version: &runtime-version '26.08'
 sdk: org.freedesktop.Sdk
 add-extensions:
-  org.freedesktop.Sdk.Extension.openjdk17:
+  org.freedesktop.Sdk.Extension.openjdk21:
     directory: jdk
-    version: "23.08"
+    version: *runtime-version
     no-autodownload: false
     autodelete: false
 sdk-extensions:
-  - org.freedesktop.Sdk.Extension.dotnet8
+  - org.freedesktop.Sdk.Extension.dotnet10
 command: godot
 
 build-options:
@@ -20,33 +20,29 @@ build-options:
         # (causes issues on other architectures)
         SCONS_FLAGS_EXTRA: use_lto=yes
 
-  append-path: /usr/lib/sdk/dotnet8/bin
+  append-path: /usr/lib/sdk/dotnet10/bin
 
-  append-ld-library-path: /usr/lib/sdk/dotnet8/lib
+  append-ld-library-path: /usr/lib/sdk/dotnet10/lib
 
   env:
-    PKG_CONFIG_PATH: /app/lib/pkgconfig:/app/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/sdk/dotnet8/lib/pkgconfig
+    PKG_CONFIG_PATH: /app/lib/pkgconfig:/app/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/sdk/dotnet10/lib/pkgconfig
 
     # Will be appended to the version string displayed in the editor and command-line help
     BUILD_NAME: flathub
 
-    DOTNET_CLI_TELEMETRY_OPTOUT: True
+    DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
 
-    DOTNET_NOLOGO: True
+    DOTNET_NOLOGO: 'true'
 
-    DOTNET_ROOT: /usr/lib/sdk/dotnet8/lib
+    DOTNET_ROOT: /usr/lib/sdk/dotnet10/lib
 
     # SCons flags common to all builds
     # Shouldn't be quoted when used as it's a single string, not an array
     SCONS_FLAGS: >
       platform=linuxbsd
       CCFLAGS=-I/app/include
-      prefix=/app
-      unix_global_settings_path=/app
       progress=no
       builtin_freetype=no
-      builtin_graphite=no
-      builtin_harfbuzz=no
       builtin_libogg=no
       builtin_libpng=no
       builtin_libtheora=no
@@ -56,11 +52,11 @@ build-options:
       builtin_libvpx=no
       builtin_zlib=no
       builtin_graphite=no
-      builtin_harfbuzz=no
+      builtin_sdl=no
       udev=no
+      accesskit_sdk_path=/app/accesskit-c
 finish-args:
   - --share=ipc
-  - --socket=wayland
   - --socket=x11
   - --share=network
   - --socket=pulseaudio
@@ -68,10 +64,9 @@ finish-args:
   - --filesystem=xdg-run/speech-dispatcher # For TTS via libspeechd
   - --device=all
   - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.a11y.Bus # For screen reader accessibility via AT-SPI
 
 modules:
-  - shared-modules/glu/glu-9.json
-
   - name: jdk
     buildsystem: simple
     build-commands:
@@ -85,8 +80,8 @@ modules:
           env:
             RUNTIME: linux-x64
     build-commands:
-      - /usr/lib/sdk/dotnet8/bin/install-sdk.sh
-      - cp -r /usr/lib/sdk/dotnet8/lib/packs/ /app/lib/dotnet/
+      - /usr/lib/sdk/dotnet10/bin/install-sdk.sh
+      - cp -r /usr/lib/sdk/dotnet10/lib/packs/ /app/lib/dotnet/
 
   # This section is borrowed from:
   # https://github.com/flathub/org.electronjs.Electron2.BaseApp/blob/c4635368f6c11ace8c1290525da4435d13d9173f/org.electronjs.Electron2.BaseApp.yml#L103
@@ -111,8 +106,8 @@ modules:
 
     sources:
       - type: archive
-        url: https://github.com/brailcom/speechd/releases/download/0.11.5/speech-dispatcher-0.11.5.tar.gz
-        sha512: d6d880bce0ae5bc2a5d519ef7740c689ae8b4b0bb658379762810e4beae3e465a429fbe19f7c490e89db0ea6a36aedd4b2287ac9251b90059b5c2cb3c0dd8a28
+        url: https://github.com/brailcom/speechd/releases/download/0.12.1/speech-dispatcher-0.12.1.tar.gz
+        sha512: f386bb25d80e85153db4907c5adece519a86084676a39f958a4f56e53bb957cb9b1232c4e648e73ef8dc5d1ab8e0cd64a5e0d151775fdd8f3b175f47f4864422
         x-checker-data:
           type: anitya
           project-id: 13411
@@ -145,8 +140,8 @@ modules:
 
     sources:
       - type: archive
-        sha256: 6e928fc97984e719814270f6863f2183b3b72180b0162a5ed09db68c9994100c
-        url: https://downloads.sourceforge.net/project/scons/scons/4.8.0/SCons-4.8.0.tar.gz
+        sha256: 4210d1a80a62e986029208117991b6347ccaaaab37b67463a3ff31ee065dc487
+        url: https://downloads.sourceforge.net/project/scons/scons/4.11.1/SCons-4.11.1.tar.gz
         x-checker-data:
           type: anitya
           project-id: 4770
@@ -155,12 +150,29 @@ modules:
     build-commands:
       - pip3 install --no-index --no-build-isolation --prefix=/app .
 
+  # AccessKit C bindings for screen reader accessibility
+  - name: accesskit-c
+    buildsystem: simple
+    sources:
+      - type: archive
+        url: https://github.com/godotengine/godot-accesskit-c-static/releases/download/0.23.1/accesskit-c-0.23.1.zip
+        sha256: b9b42ccf2443c880afdb69057347c0d359e10865e29c35bff92ef7a4981ec3f7
+    build-commands:
+      - mkdir -p /app/accesskit-c
+      - cp -r include lib /app/accesskit-c/
+    cleanup:
+      - '*'
+
   - name: godot-tools
     buildsystem: simple
     sources:
       - type: archive
-        sha256: 751e55bfad8e04b846f9cf7b6eb80e058986a2cb1b103fc0fe6a4d8526a20e56
-        url: https://github.com/godotengine/godot-builds/releases/download/4.3-stable/godot-4.3-stable.tar.xz
+        sha256: c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4
+        url: https://github.com/godotengine/godot/releases/download/4.8-stable/godot-4.8-stable.tar.xz
+        x-checker-data:
+          type: anitya
+          project-id: 373975
+          url-template: https://github.com/godotengine/godot/releases/download/$version-stable/godot-$version-stable.tar.xz
 
       - type: script
         dest-filename: godot.sh
@@ -176,10 +188,10 @@ modules:
       - type: file
         path: nuget/nuget-source.config
       - type: file
-        url: https://www.nuget.org/api/v2/package/Microsoft.Build.NoTargets/2.0.1
-        sha512: 19fd7d616993d12d633674fe1e9779eab0aa40aa21eec412561e28e8a7e2de3bae8d9fef9595257134d73f33a9dea9ee0e4ebbafbd32525c123320c1eb5bf160
+        url: https://www.nuget.org/api/v2/package/Microsoft.Build.NoTargets/3.7.56
+        sha512: 1a85c64538c85955596ff55b5b24448b3bb4a045ef04c7ed9f798d8e51a0067ac65198131e4a4c32d82ef5db1015328a53a1fc5a25b30af5b57f08ae7a3847db
         dest: nuget-sources
-        dest-filename: microsoft.build.notargets.2.0.1.nupkg
+        dest-filename: microsoft.build.notargets.3.7.56.nupkg
       - nuget/nuget-sources.json
 
     build-commands:
@@ -196,9 +208,9 @@ modules:
       - install -Dm644 misc/dist/linux/org.godotengine.Godot.desktop /app/share/applications/$FLATPAK_ID.desktop
       - install -Dm644 misc/dist/linux/org.godotengine.Godot.xml /app/share/mime/packages/$FLATPAK_ID.xml
       - install -Dm644 $FLATPAK_ID.appdata.xml /app/share/appdata/$FLATPAK_ID.appdata.xml
-      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/$FLATPAK_ID.svg
+      - install -Dm644 misc/logo/icon.svg /app/share/icons/hicolor/scalable/apps/$FLATPAK_ID.svg
       - >
         for size in {32,64,128,256}; do
-          rsvg-convert icon.svg -w "$size" -h "$size" -a -f png -o "$size.png";
+          rsvg-convert misc/logo/icon.svg -w "$size" -h "$size" -a -f png -o "$size.png";
           install -Dm644 "$size.png" "/app/share/icons/hicolor/${size}x${size}/apps/$FLATPAK_ID.png";
         done

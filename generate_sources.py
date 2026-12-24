@@ -16,7 +16,7 @@ def main():
     sources = []
 
     # Find all projects to restore for any extracted godot source
-    projects = glob.glob('./godot-*/**/*.csproj', recursive=True)
+    projects = glob.glob('./godot-*-stable/**/*.csproj', recursive=True)
 
     # Create a temporary directory to store all of the NuGet packages in
     with tempfile.TemporaryDirectory(dir=Path()) as tmp:
@@ -28,9 +28,9 @@ def main():
                 '--env=DOTNET_NOLOGO=true',
                 '--env=DOTNET_CLI_TELEMETRY_OPTOUT=true',
                 '--env=DOTNET_SKIP_FIRST_TIME_EXPERIENCE=true',
-                '--command=sh', '--runtime=org.freedesktop.Sdk//23.08', '--share=network',
-                '--filesystem=%s' % os.getcwd(), 'org.freedesktop.Sdk.Extension.dotnet8//23.08', '-c',
-                'PATH="${PATH}:/usr/lib/sdk/dotnet8/bin" LD_LIBRARY_PATH="$LD_LIBRARY_PATH:/usr/lib/sdk/dotnet8/lib" exec dotnet restore "$@"',
+                '--command=sh', '--runtime=org.freedesktop.Sdk//26.08', '--share=network',
+                '--filesystem=%s' % os.getcwd(), 'org.freedesktop.Sdk.Extension.dotnet10//26.08', '-c',
+                'PATH="${PATH}:/usr/lib/sdk/dotnet10/bin" LD_LIBRARY_PATH="$LD_LIBRARY_PATH:/usr/lib/sdk/dotnet10/lib" exec dotnet restore "$@"',
                 '--', '--packages', tmp, project])
 
             # Append the package data to sources
@@ -41,13 +41,16 @@ def main():
                 url = 'https://api.nuget.org/v3-flatcontainer/{}/{}/{}'.format(name, version, filename)
                 with path.open() as fp:
                     sha512 = binascii.hexlify(base64.b64decode(fp.read())).decode('ascii')
-                    sources.append({
-                        'type': 'file',
-                        'url': url,
-                        'sha512': sha512,
-                        'dest': "nuget-sources",
-                        'dest-filename': filename,
-                    })
+                    source = {
+                         'type': 'file',
+                         'url': url,
+                         'sha512': sha512,
+                         'dest': "nuget-sources",
+                         'dest-filename': filename,
+                    }
+                    # Prevent duplicates by only adding source if not already in sources list.
+                    if( source not in sources ):
+                        sources.append(source)
 
     # Save the sources into a JSON file
     with open('nuget/nuget-sources.json', 'w') as fp:
